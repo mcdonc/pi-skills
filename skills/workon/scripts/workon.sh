@@ -85,16 +85,16 @@ ISSUE_JSON="$("${GH[@]}" issue view "$ISSUE" --json number,title,state,url,body 
 
 # Parse issue fields robustly: join with a unit separator, then terminate the
 # stream with a NUL so one `read -d ''` consumes it whole. A plain `read -r`
-# stops at the first newline — and the body always contains newlines, so
-# everything after its first line was dropped (issue #12). Fields are stripped
-# of NUL on the Python side (a JSON \u0000 would otherwise end the record
+# stops at the first newline — and a multi-line body (the usual case) then
+# lost everything after its first line (issue #12). Fields are stripped of
+# NUL on the Python side (a JSON \u0000 would otherwise end the record
 # early), so the terminator is unambiguous.
 IFS=$'\x1f' read -r -d '' NUM TITLE STATE URL BODY < <(printf '%s' "$ISSUE_JSON" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 US = "\x1f"
-def field(key, default=""):
-    return str(d.get(key, default) or default).replace("\x00", "")
+def field(key):
+    return str(d.get(key) or "").replace("\x00", "")
 sys.stdout.write(US.join([
   field("number"),
   field("title"),

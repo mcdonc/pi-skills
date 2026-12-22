@@ -118,18 +118,26 @@ ISSUE_JSON="$("${GH[@]}" issue view "$ISSUE" --json number,title,state,url,body 
   echo "stackon.sh: could not fetch issue #$ISSUE (wrong number? gh auth?)" >&2
   exit 1
 }
-IFS=$'\x1f' read -r I_NUM I_TITLE I_STATE I_URL I_BODY < <(
+# Parse issue fields robustly: join with a unit separator, then terminate the
+# stream with a NUL so one `read -d ''` consumes it whole. A plain `read -r`
+# stops at the first newline — and a multi-line body (the usual case) then
+# lost everything after its first line (issue #12, same fix as workon.sh).
+# Fields are stripped of NUL on the Python side (a JSON \u0000 would otherwise
+# end the record early), so the terminator is unambiguous.
+IFS=$'\x1f' read -r -d '' I_NUM I_TITLE I_STATE I_URL I_BODY < <(
   printf '%s' "$ISSUE_JSON" | python3 -c '
 import json, sys
 d = json.load(sys.stdin)
 US = "\x1f"
+def field(key):
+    return str(d.get(key) or "").replace("\x00", "")
 sys.stdout.write(US.join([
-    str(d.get("number", "")),
-    d.get("title", ""),
-    d.get("state", ""),
-    d.get("url", ""),
-    d.get("body", "") or "",
-]))
+    field("number"),
+    field("title"),
+    field("state"),
+    field("url"),
+    field("body"),
+]) + "\0")
 '
 )
 echo "Issue #$I_NUM: $I_TITLE"
