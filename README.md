@@ -38,8 +38,8 @@ cd ~/projects/pi-skills/extensions/zai-web-search && npm ci
 
 That's it — pi picks up skills and extensions live from the repo; edits are
 immediate, `/reload` hot-reloads extensions. (Requires `gh` and `jq` on
-`PATH` for the skill scripts; the `screenshot` skill additionally needs a
-vision-capable model configured.)
+`PATH` for the skill scripts; the `screenshot` skill additionally needs
+`magick` and a main model that accepts images, or a `VISION_MODEL` fallback.)
 
 ## Skill catalog
 
@@ -51,7 +51,7 @@ vision-capable model configured.)
 | `skills/address/` | `/address <PR#>` | Respond to PR review comments: detects unresolved threads, makes fixes in a worktree, pushes, posts replies, resolves threads. Re-runnable. |
 | `skills/merge/` | `/merge <PR#>` | Merge a PR with `--admin` (bypasses merge protection), then clean up the worktree and local/remote branches. Stacked-PR safe: retargets open child PRs to the merged PR's base before deleting the branch, replays each child's own commits after a squash, and prints exact manual steps when it can't. |
 | `skills/workon/` | `/workon <ISSUE#>` | Start work on an issue: creates a fresh git worktree off the default branch and prints the issue body. |
-| `skills/screenshot/` | `/screenshot` | Capture the left monitor and interpret it with a vision-capable model. |
+| `skills/screenshot/` | `/screenshot` | Capture the left monitor and read it directly; falls back to a vision model only when the main model is text-only. |
 
 ### Slop-policy skills (default-closed contribution policy)
 

@@ -1,20 +1,27 @@
 #!/usr/bin/env bash
 # describe.sh — describe a screenshot using a vision-capable model.
 #
-# Spawns a throwaway `pi` subprocess in print mode with a vision model so the
-# main (possibly text-only) model can "see" the image. The description is
-# printed to stdout and appended to a JSONL history so callers like
-# "compare to the last screenshot" can reference prior captures.
+# Fallback for text-only main models. The main model should `read` the PNG
+# itself when it accepts images (see SKILL.md); use this only when that read
+# reports "model does not support images".
+#
+# Spawns a throwaway `pi` subprocess in print mode with a vision model. The
+# description is printed to stdout and appended to a JSONL history so callers
+# like "compare to the last screenshot" can reference prior captures.
 #
 # Usage:
 #   describe.sh <image.png>                   # default prompt + default model
-#   describe.sh <image.png> "<prompt>"         # custom prompt
+#   describe.sh <image.png> "<prompt>"        # custom prompt
 #   VISION_MODEL=z-ai/glm-4.6v describe.sh ... # override model
 #
 # Env:
 #   VISION_MODEL   (default: z-ai/glm-5v-turbo)
 #   SCREENSHOT_DIR (default: /tmp/pi-screenshots)
 #   PI_BIN         (default: pi)  — set to a full path if pi isn't on PATH here
+#
+# The subprocess reads the image with pi's `read` tool, which downsamples it
+# (long side ~2000 px, JPEG) before sending. No manual resize is needed; tune
+# with `inputLimits.images.resize` in models.json for the vision model.
 set -euo pipefail
 
 IMG="${1:?usage: describe.sh <image.png> [prompt]}"
@@ -23,10 +30,6 @@ PROMPT="${2:-Describe what is visible on this screen. Be concrete: list UI eleme
 MODEL="${VISION_MODEL:-z-ai/glm-5v-turbo}"
 DIR="${SCREENSHOT_DIR:-/tmp/pi-screenshots}"
 PI="${PI_BIN:-pi}"
-# Long-side target for downscaling the image before sending to the vision model.
-# Set to 0 or empty to skip resizing. Image tokens scale with pixel area, so
-# this is the main cost lever for the vision call.
-SCALE="${VISION_IMAGE_SCALE:-1920}"
 mkdir -p "$DIR"
 
 if [ ! -f "$IMG" ]; then
@@ -39,33 +42,19 @@ if ! command -v "$PI" >/dev/null 2>&1; then
   if command -v pi >/dev/null 2>&1; then PI="$(command -v pi)"; fi
 fi
 
-# Downscale the image (long side = SCALE) to cut vision tokens. Best-effort:
-# if no resizer is available, fall back to the original image.
-DESCRIBE_IMG="$IMG"
-if [ -n "${SCALE:-}" ] && [ "${SCALE:-0}" != "0" ]; then
-  RESIZER=""
-  if command -v convert >/dev/null 2>&1; then RESIZER="convert"
-  elif command -v mogrify >/dev/null 2>&1; then RESIZER="mogrify"
-  fi
-  if [ -n "$RESIZER" ]; then
-    SCALED="$DIR/.scaled-$(basename "$IMG")"
-    if [ "$RESIZER" = "convert" ]; then
-      convert "$IMG" -resize "${SCALE}x${SCALE}" "$SCALED" 2>/dev/null || SCALED=""
-    else
-      cp "$IMG" "$SCALED" && mogrify -resize "${SCALE}x${SCALE}" "$SCALED" 2>/dev/null || SCALED=""
-    fi
-    [ -n "$SCALED" ] && [ -s "$SCALED" ] && DESCRIBE_IMG="$SCALED"
-  fi
-fi
-
-# Ask the vision model to read the (possibly downscaled) image and describe it.
+# Ask the vision model to read the image and describe it.
 DESC="$("$PI" -p --no-session --no-skills --model "$MODEL" \
-  "Use the read tool to read this image: $DESCRIBE_IMG
+  "Use the read tool to read this image: $IMG
 
 Then answer:
 $PROMPT
 
 Output only the answer, no preamble." 2>/dev/null)"
+
+if [ -z "$DESC" ]; then
+  echo "describe.sh: vision model $MODEL returned nothing for $IMG" >&2
+  exit 1
+fi
 
 # Append to JSONL history (one JSON object per line).
 TS="$(date -Iseconds 2>/dev/null || date)"
