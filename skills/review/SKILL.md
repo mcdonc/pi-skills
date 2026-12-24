@@ -65,6 +65,13 @@ you can't see because you wrote them.
 4. **Monitor and surface the result.** Poll the output file (the script prints
    the path + a polling command). When the reviewer finishes, read the review to
    the user and, if asked, triage the findings into fix-now / discuss / dismiss.
+   If the review target is a GitHub PR, also post the review as a PR comment:
+   ```bash
+   gh pr comment <NUM> --body-file <path-to-review.md>
+   ```
+   Use `--body-file` (see the `gh-pr-issue` skill; never `--body -` or process
+   substitution). For a local-branch review there is no PR to comment on —
+   skip the post.
 
 ## Delta reviews (round 2+)
 
@@ -92,8 +99,8 @@ Build the mandate as in Workflow steps 1–2, but:
    [`references/delta-review-scope.md`](references/delta-review-scope.md)
    at the top, filling in `<base>`, the `<base>..HEAD` diff, and the prior
    run's `review.md`.
-3. Right-size the spawn: `--thinking medium` is usually enough for a delta
-   round; keep `high` for deltas touching auth/security surfaces.
+3. Keep `--thinking high` (the default) for delta rounds too — a delta still
+   needs deep reasoning over the changed surface.
 
 A finished delta review records its head like any other run, so the workon
 skill's ancestor check (post-review fix commits don't re-trigger review)
@@ -135,12 +142,12 @@ By the time the PR is presentable, the review is usually done. If you run
   real code and can run the real tests.
 - Default model is the invoking session's active model (inherited from the
   `PI_PROVIDER`/`PI_MODEL` env vars pi exports to its subprocesses); outside
-  a pi session it's pi's configured default. `--thinking` defaults to `high`.
-  **Right-size both.** `high` + a strong reasoning model (`o3-pro`, `opus`,
-  `gemini-pro`, `z.ai-3/glm-5.3`) is for auth/security surfaces, migrations,
-  large refactors. For a typical scoped workon PR, `--thinking medium` (or a
-  faster model) loses little and finishes much sooner. Pass `--model
-  <provider/id>` to override the inherited default.
+  a pi session it's pi's configured default. **Always keep `--thinking high`**
+  (the script default) — a review that skims the diff at medium thinking misses
+  what the deep pass catches; there is no medium tier for reviews. Pass
+  `--model <provider/id>` to override the inherited model — e.g. a strong
+  reasoning model (`o3-pro`, `opus`, `gemini-pro`, `z.ai-3/glm-5.3`) for
+  auth/security surfaces, migrations, or large refactors.
 - Output is plain markdown; feed it back to the user verbatim or summarize it.
 - Every run is recorded under `~/.pi/agent/reviews/<repo>/<branch>/<ts>/`
   (`meta`, the mandate, `review.md`, `pid`, `done`). Past reviews stay
