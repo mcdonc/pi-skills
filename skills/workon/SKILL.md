@@ -84,6 +84,13 @@ When the user runs `/skill:workon <ISSUE#> [repo]` (or asks equivalently):
    steps, make code changes, run tests/linters, and commit incrementally on the
    new branch.
 
+   **3-fix rule.** If a fix for the same problem fails three times, stop.
+   Do not attempt a fourth fix. If each attempt reveals new symptoms in a
+   different place, or the fixes keep growing, the problem is architectural,
+   not local. Report what you tried and what each attempt revealed, and ask
+   the user before continuing. One full review, one delta review, then the
+   user (step 8) applies to reviews; this applies to implementation.
+
 5. **Rebase onto the latest base branch before pushing.** The base branch
    (`BASE` from step 2 — the default branch, or the `--base` integration
    branch) may have moved since the worktree was created (other PRs merged —
