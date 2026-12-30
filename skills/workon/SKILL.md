@@ -194,13 +194,40 @@ When the user runs `/skill:workon <ISSUE#> [repo]` (or asks equivalently):
    Use `--body-file <path>` exactly as shown — never `--body -` or
    `--body <(...)` (both pass literal junk instead of the content).
 
-10. **Post the structural artifacts once the review rounds are done.**
+10. **Post the structural artifacts once the review rounds are done —
+    Python projects only.**
     After the review flow settles — the delta review approves, or the
     full review finds nothing blocking — and the final fixes are
     pushed, attach the branch's component-level structure record to
     the PR: the import-edge delta, the public-API surface diff, and
     a Mermaid diagram of the touched components plus one hop of
-    neighbors. Prefer a repo-shipped generator
+    neighbors.
+
+    Both generators in this step parse Python source, so use them
+    only when the project's production code is predominantly
+    Python — a repo whose real language is something else, with a
+    few stray `.py` scripts, is not one. Census the head tree to
+    decide:
+
+    ```bash
+    wt=<WORKTREE_PATH>
+    # file counts by extension, excluding the dirs the generators
+    # themselves skip (node_modules, dist, build, venvs, ...)
+    git -C "$wt" ls-tree -r --name-only HEAD \
+      | grep -vE '(^|/)(node_modules|dist|build|\.venv|venv|\.devenv)(/|$)' \
+      | grep -oE '\.[A-Za-z0-9]+$' | sort | uniq -c | sort -rn | head -25
+    ```
+
+    Read the table as code: set aside docs, config, lockfiles, and
+    assets, and check whether `.py` (+ `.pyi`) is the majority of
+    what remains. If yes, run this step; if no, skip it entirely —
+    post neither the structure delta nor the 3D graph gist. When in
+    doubt, run it anyway: the generators no-op on trees with no
+    Python package structure ("No component-level structural
+    changes"; `dep_graph_3d.py` exits non-zero without writing
+    output), so nothing misleading gets posted either way.
+
+    Prefer a repo-shipped generator
     (`scripts/structure_artifacts.py` at the repo root) when the repo
     defines one; otherwise use the portable generator this skill
     ships (stdlib-only Python, reads both trees through git):
@@ -219,8 +246,9 @@ When the user runs `/skill:workon <ISSUE#> [repo]` (or asks equivalently):
     merge. Use `--body-file <path>` exactly as shown — never
     `--body -` or `--body <(...)`.
 
-    **Then post the 3D dependency graph as a gist.** The same tree
-    data drives an interactive page: the module-level graph of the
+    **Then post the 3D dependency graph as a gist.** Same gate as
+    above — skipped when the project is not predominantly Python.
+    The same tree data drives an interactive page: the module-level graph of the
     head tree rendered with `3d-force-graph`, where edges the branch
     adds glow green, edges it removes render red, and nodes are
     colored by component and sized by import count. The generator

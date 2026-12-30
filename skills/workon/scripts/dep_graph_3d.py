@@ -21,7 +21,9 @@ is downloaded from a CDN on first use). With no local copy the page
 loads the library from a CDN at view time instead.
 
 Exit status is 0 whether or not changes were found — this reports,
-it does not gate.
+it does not gate. It exits non-zero, writing no output, when the
+head tree holds no Python modules at all: a non-Python project has
+no module graph to render and callers should skip the upload.
 """
 
 import argparse
@@ -299,6 +301,11 @@ def main():
     nodes, links, added, removed, new_mods, colors = build(
         args.repo, merge_base, args.tree
     )
+    if not nodes:
+        sys.exit(
+            "dep_graph_3d: no Python modules in the head tree — nothing"
+            " to render; no output written"
+        )
     title = args.title or f"module dependency graph ({merge_base[:8]}…{args.tree})"
 
     lib = find_lib(args.lib)

@@ -94,6 +94,18 @@ When you run `/skill:stackon <PR> <ISSUE> [repo]` (or ask equivalently):
    component-level structure record. Anchor the delta at the parent
    PR's head, not main: a merge base against main would fold in the
    base PR's own changes and flood the report.
+
+   The structure record is Python-only (same gate as workon step 10):
+   census the head tree's file counts by extension and post only when
+   `.py` is the majority of the code files — set aside docs, config,
+   lockfiles, and assets:
+
+   ```bash
+   git ls-tree -r --name-only HEAD \
+     | grep -vE '(^|/)(node_modules|dist|build|\.venv|venv|\.devenv)(/|$)' \
+     | grep -oE '\.[A-Za-z0-9]+$' | sort | uniq -c | sort -rn | head -25
+   ```
+
    ```bash
    git fetch origin "refs/pull/<BASE_PR#>/head"
    "$HOME/.pi/agent/skills/workon/scripts/structure_artifacts.py" \
